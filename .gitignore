@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.log
+*.sqlite*
+*.db*
+*.har
+.env*
+.venv/
+private/
+dist/
+*.pem
+*.zip
+*.key
+*.csv
+.pytest_cache/
+*.local
+.priv/
