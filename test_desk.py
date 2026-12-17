@@ -265,7 +265,7 @@ class LabTests(unittest.TestCase):
         srv = create(desk=self.d,worker=False)
         with TestClient(srv,base_url=BASE) as a,TestClient(srv,base_url=BASE) as b:
             self.assertEqual(a.get("/").status_code,200)
-            params=dict(nonce="abcdefghijklm",sku="seat",qty=180,mode="normal",target="person-a")
+            params=dict(nonce="abcdefghijklm",sku="plus",qty=1,mode="normal",target="person-a")
             self.assertEqual(a.post("/api/orders",json=params).status_code,403)
             self.assertEqual(a.post("/api/orders",headers=H,json=dict(params,target="org-a")).status_code,400)
             self.assertEqual(a.post("/api/orders",headers=H,json=dict(params,cents=1)).status_code,422)
