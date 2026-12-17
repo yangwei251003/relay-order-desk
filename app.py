@@ -23,10 +23,22 @@ class Input(BaseModel):
 
 class Order(Input):
     sku: Literal["seat", "credit"]
-    qty: int = Field(gt=0,le=50)
+    qty: int = Field(gt=0,le=180)
     nonce: str = Field(pattern="^[A-Za-z0-9-]{12,64}$")
-    mode: Literal["normal","timeout","reject","mismatch"]
+    mode: Literal["normal","timeout","reject","mismatch","ineligible","revoked","capturefail"]
     target: str = Field(max_length=16)
+
+
+class Verify(Input):
+    subject: str = Field(max_length=16)
+    entry: str = Field(default="",max_length=22,pattern=r"^(ENTRY-[0-9A-F]{16})?$")
+
+
+class Consent(Input):
+    proof: str = Field(pattern="^[a-f0-9]{64}$")
+    subject: str = Field(max_length=16)
+    cents: int = Field(gt=0)
+    accepted: bool
 
 
 class Claim(Input):
@@ -111,9 +123,14 @@ def create(path=BASE / "private" / "sandbox.sqlite3", desk=None, worker=True):
     def detail(oid: str, req: Request):
         return store.detail(req.state.owner,oid)
 
+    @app.post("/api/orders/{oid}/verify")
+    def verify(oid: str, req: Request, data: Verify):
+        store.verify(req.state.owner,oid,data.subject,data.entry)
+        return store.detail(req.state.owner,oid)
+
     @app.post("/api/orders/{oid}/pay")
-    def pay(oid: str, req: Request):
-        result = store.pay(req.state.owner,oid)
+    def pay(oid: str, req: Request, data: Consent):
+        result = store.pay(req.state.owner,oid,**data.model_dump())
         return dict(store.detail(req.state.owner,oid), notification=result)
 
     @app.post("/api/orders/{oid}/claim")
