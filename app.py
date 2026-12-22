@@ -1,8 +1,8 @@
-"""Two separate ASGI applications. Only the buyer listener should be reverse proxied."""
+"""Two separate ASGI applications. Each listener uses its own origin and reverse proxy."""
 import asyncio
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-import hmac
+import os
 import logging
 from pathlib import Path
 import re
@@ -20,7 +20,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from store import Store, Reject, digest, local_secret, need
+from store import Store, Reject, digest, need
+from payments import https_origin
+from workbench import Inbox, Operators, ReadReceipt
 from supplier import CODE
 from support import Support, mount_shop, mount_admin, MAX_IMAGE
 
@@ -57,11 +59,13 @@ class Login(Input):
     password: str = Field(min_length=30, max_length=100)
 
 
-def base_app(store, merchant=False, lifespan=None):
+def base_app(store, merchant=False, lifespan=None, admin_origin=""):
     app=FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     hosts=list(LOCAL)
     if store.origin and not merchant:
         hosts.append(urlsplit(store.origin).hostname)
+    if merchant and admin_origin:
+        hosts.append(urlsplit(admin_origin).hostname)
     calls=defaultdict(deque)
 
     @app.exception_handler(Reject)
@@ -83,7 +87,9 @@ def base_app(store, merchant=False, lifespan=None):
             if not size.isdigit() or len(size)>len(str(limit)) or int(size)>limit or req.headers.get("transfer-encoding"):
                 return JSONResponse({"error":"上传内容过大，请压缩后再提交。"},status_code=413)
             if not callback:
-                expected=store.origin if not merchant and store.origin else "http://"+req.headers["host"]
+                expected=(admin_origin if merchant else store.origin) or "http://"+req.headers["host"]
+                if merchant and admin_origin and req.headers["host"].lower()!=urlsplit(admin_origin).netloc.lower():
+                    return JSONResponse({"error":"请从工作台域名登录。"},status_code=403)
                 if (req.headers.get("origin")!=expected or req.headers.get("x-relay")!="1"
                     or req.headers.get("content-type","").split(";")[0].lower()!=("multipart/form-data" if upload else "application/json")):
                     return JSONResponse({"error":"请从本站页面操作。"},status_code=403)
@@ -108,7 +114,7 @@ def base_app(store, merchant=False, lifespan=None):
         res.headers.update({"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
            "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
            "Content-Security-Policy":"default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
-              "frame-ancestors 'none'; base-uri 'none'; form-action https://openapi.alipay.com"})
+              "frame-ancestors 'none'; base-uri 'none'; form-action "+("'none'" if merchant else "https://openapi.alipay.com")})
         return res
 
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=hosts)
@@ -195,18 +201,15 @@ def create_shop(store=None, worker=True):
     return shop
 
 
-def create_admin(store=None):
+def create_admin(store=None, *, origin=""):
     store=store or Store(DATA)
-    app=base_app(store,merchant=True)
-    secret=local_secret(store.path.parent,"merchant.key",lambda:secrets.token_urlsafe(32).encode())
-    if len(secret)<30:
-        raise RuntimeError("Invalid merchant configuration")
-    tokens={}
-
-    def authorize(req):
-        token=digest(req.headers.get("Authorization",""))
-        need(tokens.get(token,0)>time.monotonic(),"请重新登录商家工作台",401)
-        return token
+    origin=https_origin(origin) if origin else ""
+    if origin and urlsplit(origin).hostname==urlsplit(store.origin).hostname:
+        raise ValueError("The console and storefront must use different hosts")
+    app=base_app(store, merchant=True, admin_origin=origin)
+    access=Operators(store.path.parent)
+    support=Support(store)
+    inbox=Inbox(store)
 
     @app.get("/")
     def login_page():
@@ -214,47 +217,53 @@ def create_admin(store=None):
 
     @app.get("/console/{name}")
     def static_file(name:str):
-        if name=="brand.svg":
-            return FileResponse(BASE/"site"/"brand.svg")
-        need(name in {"admin.css","admin.js","tickets.js"},"页面不存在",404)
+        if name in {"brand.svg","ticket.svg","glass.webp","outline.webp","sky.webp","duo.webp",
+                    "solid.webp","onyx.webp","cloud.webp"}:
+            return FileResponse(BASE/"site"/name,media_type="image/webp" if name.endswith(".webp") else None)
+        need(name in {"admin.css","admin.js","tickets.js","alerts.js"},"页面不存在",404)
         return FileResponse(BASE/"admin"/name)
 
     @app.post("/manage/login")
-    async def login(data:Login):
-        need(hmac.compare_digest(secret,data.password.encode()),"管理口令不正确",403)
-        now=time.monotonic()
-        for k,t in list(tokens.items()):
-            if t<=now:
-                tokens.pop(k,None)
-        token=secrets.token_urlsafe(32)
-        tokens[digest("Bearer "+token)]=now+3600
-        return {"access":token}
+    def login(data:Login):
+        return access.login(data.password)
 
     @app.post("/manage/logout")
-    async def logout(req:Request):
-        tokens.pop(authorize(req),None)
+    def logout(req:Request):
+        access.authenticate(req,logout=True)
         return {"ok":True}
 
+    @app.get("/manage/alerts")
+    def alerts(req:Request):
+        return inbox.counts(access.authenticate(req))
+
+    @app.post("/manage/seen")
+    def seen(req:Request,data:ReadReceipt):
+        return inbox.read(access.authenticate(req),data)
+
     @app.get("/manage/overview")
-    def overview(req:Request, q:str=""):
-        authorize(req)
+    def overview(req:Request,q:str="",state:str="",before:int|None=None,unread:bool=False):
+        person=access.authenticate(req)
         need(bool(re.fullmatch("[a-fA-FsSdD0-9]{0,26}",q)),"请输入订单编号",400)
-        return dict(store.summary(q),shopUrl=store.origin or "http://127.0.0.1:8764")
+        need(before is None or 0<before<2**63,"页码无效",400)
+        data=store.summary(q,state,before,inbox=inbox,person=person,unread=unread)
+        return dict(data,shopUrl=store.origin or ("" if origin else "http://127.0.0.1:8764"))
 
     @app.post("/manage/settings")
     def save(req:Request,data:Settings):
-        authorize(req)
+        access.authenticate(req)
         return store.update(**data.model_dump())
 
-    mount_admin(app,Support(store),authorize)
+    mount_admin(app,support,access.authenticate,inbox)
     return app
 
 
 if __name__=="__main__":
     store=Store(DATA)
-    admin=create_admin(store)
+    admin_origin=os.environ.get("ADMIN_ORIGIN","").strip()
+    admin=create_admin(store,origin=admin_origin)
     thread=threading.Thread(target=uvicorn.run,args=(admin,),kwargs={
-        "host":"127.0.0.1","port":8766,"proxy_headers":False,"access_log":False},daemon=True)
+        "host":"127.0.0.1","port":8766,"proxy_headers":bool(admin_origin),
+        "forwarded_allow_ips":"127.0.0.1","access_log":False},daemon=True)
     thread.start()
     uvicorn.run(create_shop(store),host="127.0.0.1",port=8764,proxy_headers=bool(store.origin),
                 forwarded_allow_ips="127.0.0.1",access_log=False)

@@ -1,0 +1,19 @@
+# Replace both example domains, then add both operators' trusted IPs below.
+shop.example.org {
+	request_body {
+		max_size 6MiB
+	}
+	reverse_proxy 127.0.0.1:8764
+}
+
+desk.example.org {
+	# Caddy must receive connections directly. Remote users are denied by default.
+	# Example only: @denied not remote_ip 127.0.0.1 ::1 192.0.2.5 198.51.100.9
+	@denied not remote_ip 127.0.0.1 ::1
+	respond @denied 403
+	header X-Robots-Tag "noindex, nofollow"
+	request_body {
+		max_size 32KiB
+	}
+	reverse_proxy 127.0.0.1:8766
+}

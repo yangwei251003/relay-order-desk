@@ -1,0 +1,25 @@
+[Unit]
+Description=Relay Order Desk storefront and merchant dashboard
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=relay
+Group=relay
+WorkingDirectory=/opt/relay-order-desk
+EnvironmentFile=/etc/relay-order-desk.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/relay-order-desk/.venv/bin/python /opt/relay-order-desk/app.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/relay-order-desk/private
+
+[Install]
+WantedBy=multi-user.target

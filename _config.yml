@@ -2,6 +2,7 @@
 title: 序单
 exclude:
   - admin/
+  - deploy/
   - private/
   - .venv/
   - "*.py"
@@ -9,4 +10,4 @@ exclude:
   - "*.png"
   - LICENSE
   - requirements.txt
-  - run.cmd
+  - "*.cmd"

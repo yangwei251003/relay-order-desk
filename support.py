@@ -126,7 +126,7 @@ class Support:
                        (number,now,now,fingerprint,data,self.store.box.encrypt(clean)))
         return {"number":number}
 
-    def overview(self, before=None, state=""):
+    def overview(self, before=None, state="", *, inbox=None, person="", unread=False):
         need(not state or state in STATES,"无效状态",400)
         # After an interrupted SMTP call the server may have accepted the mail.
         # Surface the uncertainty to staff without automatically resending it.
@@ -134,10 +134,16 @@ class Support:
             db.execute("""UPDATE tickets SET status='unknown',version=version+1,updated=?
                 WHERE status='sending' AND updated<=?""",(self.store.now(),self.store.now()-300))
             count=db.execute("SELECT count(*) FROM tickets WHERE status IN ('new','handling','unknown','sending')").fetchone()[0]
+            condition = """AND number IN (SELECT n.ref FROM desk_notices n LEFT JOIN desk_reads r
+                  ON n.id=r.notice AND r.person=? WHERE n.area='tickets' AND r.notice IS NULL)""" if unread else ""
+            args=(before,before,state,state) + ((person,) if unread else ())
             rows=db.execute("""SELECT rowid seq,number,created,updated,status FROM tickets
-                WHERE (? IS NULL OR rowid<?) AND (?='' OR status=?) ORDER BY rowid DESC LIMIT 31""",
-                (before,before,state,state)).fetchall()
-            return {"tickets":[dict(r) for r in rows[:30]],"next":rows[29]["seq"] if len(rows)>30 else None,
+                WHERE (? IS NULL OR rowid<?) AND (?='' OR status=?) """
+                + condition + " ORDER BY rowid DESC LIMIT 31",args).fetchall()
+            tickets=[dict(r) for r in rows[:30]]
+            if inbox:
+                inbox.label(db, person, "tickets", tickets, "number")
+            return {"tickets":tickets,"next":rows[29]["seq"] if len(rows)>30 else None,
                     "count":count,"states":STATES,"mail":self.mail.enabled}
 
     def detail(self, number, photo=False):
@@ -197,11 +203,12 @@ def mount_shop(app, support):
                                             raw,doc.content_type,req.headers.get("x-request-id",""))
 
 
-def mount_admin(app, support, authorize):
+def mount_admin(app, support, authorize, inbox):
     @app.get("/manage/tickets")
-    def tickets(req:Request,before:int|None=None,state:str=""):
-        authorize(req)
-        return support.overview(before,state)
+    def tickets(req:Request,before:int|None=None,state:str="",unread:bool=False):
+        person=authorize(req)
+        need(before is None or 0<before<2**63,"页码无效",400)
+        return support.overview(before,state,inbox=inbox,person=person,unread=unread)
 
     @app.get("/manage/tickets/{number}")
     def view(number:str,req:Request):

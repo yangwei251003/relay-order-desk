@@ -10,50 +10,51 @@ function resetCase(){
  for(const id of ['issue','email','caseState','actionMessage','ticketTitle'])$('#'+id).textContent=''
  $('#mailto').removeAttribute('href');$('#answer').value='';$('#caseBody').hidden=true
 }
-function navigation(support){
- $('#business').hidden=support;$('#inbox').hidden=!support
- $('#showPlans').setAttribute('aria-pressed',String(!support))
- $('#showTickets').setAttribute('aria-pressed',String(support))
-}
+let ticketLoading=false
 function clearTickets(){
- inboxSeq++;if(panel.open)panel.close();resetCase()
- $('#tickets').replaceChildren();$('#unread').textContent='';$('#state').value=''
- cursor=null;loaded=1;navigation(false)
+ inboxSeq++;ticketLoading=false
+ if(panel.open)panel.close()
+ resetCase()
+ $('#tickets').replaceChildren();$('#state').value='';$('#more').hidden=true
+ cursor=null;loaded=1;mailOnline=false
 }
-async function loadTickets(more=false){
- if(!bearer)return
- const seq=++inboxSeq
- if(!more&&loaded>1&&!$('#inbox').hidden)return
- const url='tickets?state='+encodeURIComponent($('#state').value)+(more&&cursor?'&before='+cursor:'')
- const r=await api(url)
- if(seq!==inboxSeq||!bearer)return
- states=r.states;mailOnline=r.mail
- $('#unread').textContent=r.count||''
- $('#mail').textContent=r.mail?'邮件服务已配置。发送前请核对收件人。':'暂未配置邮件服务。可在工单内使用本机邮箱回复，再手动标记办结。'
- if($('#state').options.length===1){
-  for(const [key,label] of Object.entries(states))$('#state').add(new Option(label,key))
- }
+async function loadTickets(more=false,background=false){
  const list=$('#tickets')
- if(!more){list.replaceChildren();loaded=1}else loaded++
- if(!r.tickets.length&&!more)append(list,'div','暂无符合条件的工单','empty')
- for(const item of r.tickets){
-  const row=append(list,'button','','ticketRow')
-  append(row,'b',item.number);append(row,'span',stamp(item.created));append(row,'span',states[item.status],'tag '+(item.status=='new'?'open':''))
-  append(row,'span','查看详情 →')
-  row.onclick=()=>openTicket(item.number)
- }
- cursor=r.next;$('#more').hidden=!cursor
+ if(!bearer||background&&(ticketLoading||loaded>1||panel.open||list.contains(document.activeElement)))return
+ const seq=++inboxSeq
+ const url='tickets?unread='+$('#ticketOnly').checked+'&state='+encodeURIComponent($('#state').value)+(more&&cursor?'&before='+cursor:'')
+ ticketLoading=true
+ try{
+  const r=await api(url)
+  if(seq!==inboxSeq||!bearer)return
+  if(!background)$('#msg').textContent=''
+  states=r.states;mailOnline=r.mail
+  $('#mail').textContent=r.mail?'邮件服务已配置。发送前请核对收件人。':'邮件服务未配置，可在工单内用本机邮箱回复。'
+  if($('#state').options.length===1){
+   for(const [key,label] of Object.entries(states))$('#state').add(new Option(label,key))
+  }
+  if(!more){list.replaceChildren();loaded=1}else loaded++
+  if(!r.tickets.length&&!more)empty(list,$('#ticketOnly').checked?'没有符合条件的未读工单':$('#state').value?'没有符合条件的工单':'还没有售后申请','cloud')
+  for(const item of r.tickets){
+   const row=append(list,'button','','ticketRow')
+   append(row,'b',item.number,'identity')
+   append(row,'span',stamp(item.created))
+   append(row,'span',states[item.status],'tag '+(item.status==='new'?'open':''))
+   tagRow(row,item)
+   append(row,'span','查看详情 →','detailLink')
+   row.onclick=()=>openTicket(item.number,item.notice)
+  }
+  cursor=r.next;$('#more').hidden=!cursor
+ }finally{if(seq===inboxSeq)ticketLoading=false}
 }
 function restartList(){
  loaded=1;loadTickets().catch(error)
 }
-$('#showTickets').onclick=()=>{navigation(true);restartList()}
-$('#showPlans').onclick=()=>{navigation(false);refresh().catch(error)}
-$('#state').onchange=restartList
+$('#ticketOnly').onchange=$('#state').onchange=restartList
 $('#ticketRefresh').onclick=restartList
-$('#more').onclick=()=>loadTickets(true).catch(error)
+$('#more').onclick=()=>{if(!ticketLoading)loadTickets(true).catch(error)}
 $('#dismiss').onclick=()=>panel.close()
-panel.onclose=resetCase
+panel.onclose=()=>{resetCase();if(bearer&&$('#ticketOnly').checked)restartList()}
 function populate(row){
  ticket=row;$('#ticketTitle').textContent=row.number
  $('#caseState').textContent=states[row.status]+' · '+stamp(row.created)
@@ -67,7 +68,7 @@ function populate(row){
  $('#finish').hidden=['closed','sending'].includes(row.status)
  $('#full').title='点击查看完整凭证'
 }
-async function openTicket(number){
+async function openTicket(number,notice){
  resetCase()
  const n=viewId
  $('#ticketTitle').textContent=number;$('#caseState').textContent='正在载入工单…'
@@ -76,6 +77,7 @@ async function openTicket(number){
   const row=await api('tickets/'+number)
   if(!panel.open||n!==viewId||!bearer)return
   populate(row)
+  if(notice)markSeen('tickets',notice.id).catch(error)
   const res=await fetch('/manage/tickets/'+number+'/photo',{cache:'no-store',headers:{Authorization:'Bearer '+bearer}})
   if(!res.ok)throw Error('凭证读取失败，请重新登录后查看。')
   const blob=await res.blob()
@@ -104,7 +106,8 @@ async function handle(operation){
    try{const fresh=await api(path);if(n===viewId&&fresh.version!==version)populate(fresh)}catch{}
   }
  }finally{
-  controls.forEach(x=>x.disabled=false);restartList()
+  controls.forEach(x=>x.disabled=false)
+  if(bearer&&currentView==='inbox'){restartList();pollAlerts()}
  }
 }
 $('#reply').onclick=()=>handle('reply')

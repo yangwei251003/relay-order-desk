@@ -147,14 +147,22 @@ class Store:
                        (self.now(),revision+1,json.dumps({"prices":prices,"paused":paused})))
             return self.config(db)
 
-    def summary(self, search=""):
+    def summary(self, search="", state="", before=None, *, inbox=None, person="", unread=False):
+        need(not state or state in STATES,"无效订单状态",400)
         with self.db() as db:
             c = self.config(db)
-            orders = [dict(x) for x in db.execute("""SELECT oid,masked,fen,channel,created,status,paid,note
-                FROM sales WHERE instr(oid,?)>0 ORDER BY created DESC, rowid DESC LIMIT 100""",(search.upper(),))]
+            condition = """AND oid IN (SELECT n.ref FROM desk_notices n LEFT JOIN desk_reads r
+                    ON n.id=r.notice AND r.person=? WHERE n.area='orders' AND r.notice IS NULL)""" if unread else ""
+            args = (search.upper(),state,state,before,before) + ((person,) if unread else ())
+            orders = [dict(x) for x in db.execute("""SELECT rowid seq,oid,masked,fen,channel,created,status,paid,note
+                FROM sales WHERE instr(oid,?)>0 AND (?='' OR status=?) AND (? IS NULL OR rowid<?)
+                """ + condition + " ORDER BY rowid DESC LIMIT 31", args)]
+            if inbox:
+                inbox.label(db, person, "orders", orders, "oid")
             stats = db.execute("""SELECT count(*) total, coalesce(sum(CASE WHEN paid IS NOT NULL THEN fen END),0) revenue,
                     count(CASE WHEN status='review' THEN 1 END) attention FROM sales""").fetchone()
-            return {"catalog":c,"orders":orders,"stats":dict(stats), "states":STATES,
+            return {"catalog":c,"orders":orders[:30],"next":orders[29]["seq"] if len(orders)>30 else None,
+                    "stats":dict(stats), "states":STATES,
                     "issues":self.issues, "authorized":self.authorized, "live":self.live,
                     "lastEdit": db.execute("SELECT max(stamp) FROM edits").fetchone()[0]}
 
