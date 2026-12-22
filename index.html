@@ -1,7 +1,77 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>序单 · 本地履约沙箱预览</title>
-<style>body{max-width:1130px;margin:42px auto;padding:0 5%;background:#f6f6f1;color:#183c33;font:16px/1.7 "Microsoft YaHei",sans-serif}a{color:#11644b}h1{font-size:clamp(24px,4vw,42px);margin:10px 0}header,section{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}b{letter-spacing:2px}img{box-shadow:0 8px 30px #15392d15;border-radius:18px;width:100%;margin:20px 0}details{border-top:1px solid #cad7cf;padding:18px 0;flex:1;min-width:240px}summary{cursor:pointer;font-weight:bold}</style></head>
-<body><header><b>RELAY / 本地实验</b><a href="https://github.com/yangwei251003/relay-order-desk">查看源码与运行说明 ↗</a></header>
-<h1>序单 · 数字商品交付沙箱</h1>这是本地应用的静态预览。所有金额与权益均为模拟数据，无收款、开户或代充功能。
-<img alt="本机应用实测截图，包含测试商品、规格、交付方式和订单摘要" src="store.png">
-<section><details open><summary>核验后直充</summary>按目标核验采购回执，给虚构组织添加测试美元余额或给虚构个人开通一个月模拟套餐。</details><details open><summary>免费确认码</summary>核验时再选接收对象，确认商品和金额后预授权。到账后才模拟扣款。</details><details open><summary>异常处理</summary>超时查原单，拒单解冻，错配暂停。另可模拟交付后收款失败。</details></section><h2>商家工作台</h2><img src="ops.png" alt="两笔独立的本机模拟采购与交付流水"><h2>交付中心</h2><img src="delivery.png" alt="虚构组织和测试个人账号的交付记录"></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="序单 · ChatGPT 个人订阅。选择套餐，核对接收账号，付款后在本页查看领取进度。">
+<title>ChatGPT 个人订阅 · 序单</title>
+<link rel="icon" href="./site/brand.svg">
+<link rel="stylesheet" href="./site/storefront.css">
+<script src="./site/storefront.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+ <symbol id="helpicon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 2c-1.3 1-1.8 1.2-1.8 2.6M12 17h.01"/></symbol>
+ <symbol id="secure" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5"/></symbol>
+ <symbol id="tick" viewBox="0 0 20 20"><path d="m5 10 3 3 7-7"/></symbol>
+ <symbol id="launch" viewBox="0 0 24 24"><path d="m6 18 12-12M7 6h11v11"/></symbol>
+ <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></symbol>
+</svg>
+<header><div class="wrap top">
+ <div class="brand"><img src="./site/brand.svg" width="34" height="34" alt="">序单<span>订阅服务</span></div>
+ <button class="textlink" id="help"><svg><use href="#helpicon"/></svg>常见问题</button>
+</div></header>
+<main class="wrap">
+ <div class="title"><div><h1>ChatGPT 个人订阅</h1><p>选择套餐并核对接收账号，付款后在本页领取订阅。</p></div>
+ <ol class="journey" aria-label="订阅流程"><li aria-current="step">核对账号</li><li>完成支付</li><li>领取订阅</li></ol></div>
+ <div class="layout">
+  <section class="panel" id="buy">
+   <div class="line"><h2><i>01</i>选择套餐</h2><small>个人版 · 每月</small></div>
+   <div class="plans" id="plans" aria-label="个人套餐"></div>
+   <hr>
+   <div class="line"><h2><i>02</i>交付方式</h2><button id="how" class="textlink blue">获取授权码<svg><use href="#launch"/></svg></button></div>
+   <div class="authorize">
+    <label for="code">接收账号授权码</label>
+    <div class="inputrow"><input id="code" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="粘贴一次性授权码，自动核对邮箱" aria-describedby="verifyNote" maxlength="64"><button id="verify" disabled>核验</button></div>
+    <p id="verifyNote" role="status">仅使用授权页提供的一次性授权码，请勿提交密码或登录凭据。</p>
+   </div>
+   <div id="recipient" hidden>
+    <div class="line"><div><small>接收账号</small><b id="email"></b></div><button id="change" class="blue textlink">更换账号</button></div>
+    <label class="check"><input type="checkbox" id="confirmed">我确认这是我的邮箱，订阅将交付给此账号。</label>
+   </div>
+   <hr>
+   <div class="line"><h2><i>03</i>支付方式</h2></div>
+   <div class="methods">
+    <label><input type="radio" name="pay" value="wechat" disabled><img src="./site/wechat.svg" width="27" height="27" alt="">微信支付<span class="radio"></span></label>
+    <label><input type="radio" name="pay" value="alipay" disabled><img src="./site/alipay.svg" width="26" height="26" alt="">支付宝<span class="radio"></span></label>
+   </div>
+   <div id="hint" role="status"></div>
+  </section>
+  <section class="panel" id="progress" hidden aria-live="polite"></section>
+  <aside class="receipt">
+   <div class="art"><div>ChatGPT</div><b>Plus</b><span>个人订阅</span></div>
+   <div class="bill">
+    <h2>订阅明细</h2>
+    <dl>
+     <div><dt>订阅周期</dt><dd>1 个月</dd></div>
+     <div><dt>续费方式</dt><dd>单次购买</dd></div>
+     <div><dt>接收账号</dt><dd id="account">待核验</dd></div>
+    </dl>
+    <div class="perforation"></div>
+    <div class="line total"><span>应付金额</span><strong id="amount">待定价</strong></div>
+    <button id="submit" class="primary" disabled>暂未开放购买</button>
+    <div class="safe"><svg><use href="#secure"/></svg><span id="availability">仅在确认账号后付款</span></div>
+    <a class="aftercare" href="./support.html"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 1 1 18 0v4a4 4 0 0 1-4 4h-4M3 12h4v6H5a2 2 0 0 1-2-2zM21 12h-4v6h3"/></svg>遇到问题？<b>申请售后</b><svg><use href="#arrow"/></svg></a>
+   </div>
+  </aside>
+ </div>
+</main>
+<footer class="wrap"><span>序单为独立订阅服务平台，与 OpenAI 无隶属关系。</span><div><button id="terms">购买须知</button><button id="privacy">隐私说明</button></div></footer>
+<dialog id="details" aria-labelledby="dialogTitle">
+ <div class="line"><h2 id="dialogTitle"></h2><button aria-label="关闭" id="close">×</button></div>
+ <div id="content"></div>
+</dialog>
+<noscript>请启用 JavaScript 后使用订阅服务。</noscript>
+</body></html>

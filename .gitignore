@@ -15,3 +15,13 @@ dist/
 .pytest_cache/
 *.local
 .priv/
+*.pfx
+*.p12
+*.crt
+*.cer
+*.der
+*.bak
+*.jks
+*.dump
+attachments/
+uploads/

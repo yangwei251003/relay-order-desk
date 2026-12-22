@@ -1,265 +1,258 @@
-"""Loopback-only web application. There is no switch for real transactions."""
+"""Two separate ASGI applications. Only the buyer listener should be reverse proxied."""
 import asyncio
-import contextlib
-from pathlib import Path
-from secrets import token_urlsafe
-from typing import Literal
-import re
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 import hmac
-import time
-import hashlib
-import channels
 import logging
+from pathlib import Path
+import re
+import secrets
+import threading
+import time
+from typing import Literal
+from urllib.parse import urlsplit
 
+import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from desk import Desk, PRODUCTS, STATUS, TARGETS, Problem, sha, require
+
+from store import Store, Reject, digest, local_secret, need
+from supplier import CODE
+from support import Support, mount_shop, mount_admin, MAX_IMAGE
 
 BASE = Path(__file__).resolve().parent
-WEB = BASE / "web"
+DATA = BASE / "private"
+LOCAL = ("127.0.0.1", "localhost")
 
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class Order(Input):
-    sku: Literal["api","go","plus","pro100","pro200","pro500"]
-    qty: int = Field(gt=0,le=180)
-    nonce: str = Field(pattern="^[A-Za-z0-9-]{12,64}$")
-    mode: Literal["normal","timeout","reject","mismatch","ineligible","revoked","capturefail","signature","declined"]
-    target: str = Field(max_length=16)
+class Exchange(Input):
+    code: str = Field(pattern="^"+CODE+"$",max_length=34)
+    revision: int
 
 
-class Admin(Input):
-    code: str = Field(min_length=30,max_length=80)
+class Checkout(Input):
+    ref: str = Field(pattern="^[a-f0-9]{32}$")
+    revision: int
+    fen: int
+    method: Literal["wechat", "alipay"]
+    confirmed: bool
+    mobile: bool = False
 
 
-class Switch(Input):
-    enabled: bool
+class Settings(Input):
+    revision: int
+    prices: dict[str,int|None]
+    paused: bool
 
 
-class Demo(Input):
-    nonce: str = Field(pattern="^[a-zA-Z0-9-]{12,48}$")
-    confirm: bool
-    total: int
-    org: Literal["org-a","org-b"]
-    person: Literal["person-a","person-b","person-c","person-d","person-e"]
-    tier: Literal["go","plus","pro100","pro200","pro500"]
+class Login(Input):
+    password: str = Field(min_length=30, max_length=100)
 
 
-class Verify(Input):
-    subject: str = Field(max_length=16)
-    entry: str = Field(default="",max_length=22,pattern=r"^(ENTRY-[0-9A-F]{16})?$")
+def base_app(store, merchant=False, lifespan=None):
+    app=FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    hosts=list(LOCAL)
+    if store.origin and not merchant:
+        hosts.append(urlsplit(store.origin).hostname)
+    calls=defaultdict(deque)
 
-
-class Consent(Input):
-    proof: str = Field(pattern="^[a-f0-9]{64}$")
-    subject: str = Field(max_length=16)
-    cents: int = Field(gt=0)
-    accepted: bool
-
-
-class Claim(Input):
-    target: str = Field(max_length=16)
-    code: str = Field(pattern="^TEST-([A-F0-9]{8}-){3}[A-F0-9]{8}$")
-
-
-def create(path=BASE / "private" / "sandbox.sqlite3", desk=None, worker=True):
-    store = desk or Desk(path)
-
-    # Local-only control secret. Never expose it to the storefront or request logs.
-    control=store.path.parent / "merchant.key"
-    if not control.exists():
-        with control.open("x",encoding="ascii") as fp:
-            fp.write(token_urlsafe(32))
-    password=control.read_text(encoding="ascii").strip()
-    if len(password)<30:
-        raise ValueError("Invalid local operator configuration")
-
-    def admin_stamp(owner,stamp):
-        return hmac.new(password.encode(),f"{owner}/{stamp}".encode(),hashlib.sha256).hexdigest()
-
-    def admin(req):
-        stamp,_,sig=req.cookies.get("relay_ops","").partition(".")
-        return (stamp.isascii() and stamp.isdigit() and len(stamp)<=12 and int(stamp)>time.time()
-                and sig.isascii() and hmac.compare_digest(admin_stamp(req.state.owner,stamp),sig))
-
-    async def process():
-        while True:
-            try:
-                await asyncio.to_thread(store.tick)
-            except Exception:
-                logging.exception("Local processing interrupted. Retrying original transactions.")
-                await asyncio.sleep(2)
-            await asyncio.sleep(0.2)
-
-    @contextlib.asynccontextmanager
-    async def lifespan(app):
-        job = asyncio.create_task(process()) if worker else None
-        try:
-            yield
-        finally:
-            if job:
-                job.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await job
-
-    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.desk = store
-
-    @app.exception_handler(Problem)
-    async def reject(req, ex):
-        return JSONResponse({"error":str(ex)}, status_code=ex.status)
+    @app.exception_handler(Reject)
+    async def reject(req, exc):
+        return JSONResponse({"error":str(exc)},status_code=exc.status)
 
     @app.exception_handler(RequestValidationError)
-    async def invalid(req, ex):
-        return JSONResponse({"error":"请检查测试参数。不要提交真实密钥或账号信息。"}, status_code=422)
+    async def invalid(req, exc):
+        return JSONResponse({"error":"提交格式不正确，请检查后重试。"},status_code=422)
 
     @app.middleware("http")
-    async def limit(req: Request, next_handler):
-        if req.method not in {"GET","HEAD"}:
-            if (req.headers.get("origin") != "http://" + req.headers.get("host","")
-                or req.headers.get("x-relay-lab") != "1" or req.headers.get("transfer-encoding")):
-                return JSONResponse({"error":"仅允许本机页面操作"},status_code=403)
-            size = req.headers.get("content-length","0")
-            if not size.isdigit() or len(size)>5 or int(size)>2048:
-                return JSONResponse({"error":"请求过大"}, status_code=413)
-        value = req.cookies.get("relay","")
-        fresh = not re.fullmatch("[A-Za-z0-9_-]{43}",value)
-        if fresh:
-            value = token_urlsafe(32)
-        req.state.owner = sha(value)
-        res = await next_handler(req)
-        if fresh:
-            res.set_cookie("relay",value,httponly=True,samesite="strict",max_age=604800)
+    async def guards(req:Request, next_handler):
+        path=req.url.path
+        callback=not merchant and path in {"/notify/wechat","/notify/alipay"}
+        upload=not merchant and path=="/api/support"
+        limit=(MAX_IMAGE+16384) if upload else (65536 if callback else (32768 if path.startswith("/manage/tickets/") else 2048))
+        if req.method=="POST":
+            size=req.headers.get("content-length","")
+            if not size.isdigit() or len(size)>len(str(limit)) or int(size)>limit or req.headers.get("transfer-encoding"):
+                return JSONResponse({"error":"上传内容过大，请压缩后再提交。"},status_code=413)
+            if not callback:
+                expected=store.origin if not merchant and store.origin else "http://"+req.headers["host"]
+                if (req.headers.get("origin")!=expected or req.headers.get("x-relay")!="1"
+                    or req.headers.get("content-type","").split(";")[0].lower()!=("multipart/form-data" if upload else "application/json")):
+                    return JSONResponse({"error":"请从本站页面操作。"},status_code=403)
+                key=(path if path in ("/api/reserve","/api/checkout","/manage/login","/api/support") else "other",
+                     req.client.host if req.client else "")
+                log=calls[key]
+                now=time.monotonic()
+                while log and log[0]<now-60:
+                    log.popleft()
+                if len(log)>=(8 if path in ("/manage/login","/api/support") else 35):
+                    return JSONResponse({"error":"请求较多，请稍后再试。"},status_code=429)
+                log.append(now)
+        cookie=req.cookies.get("sd_buyer","")
+        new=not re.fullmatch(r"[A-Za-z0-9_-]{43}",cookie)
+        if new:
+            cookie=secrets.token_urlsafe(32)
+        req.state.owner=digest(cookie)
+        res=await next_handler(req)
+        if not merchant and path in ("/","/api/catalog","/support.html","/api/support") and new:
+            res.set_cookie("sd_buyer",cookie,httponly=True,secure=bool(store.origin),
+                           max_age=604800,samesite="lax",path="/")
         res.headers.update({"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
-                            "X-Content-Type-Options":"nosniff",
-                            "Content-Security-Policy":"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
+           "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
+           "Content-Security-Policy":"default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
+              "frame-ancestors 'none'; base-uri 'none'; form-action https://openapi.alipay.com"})
         return res
 
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1","localhost"])
-
-    @app.get("/")
-    def home():
-        return FileResponse(WEB/"index.html")
-
-    @app.get("/assets/{name}")
-    def asset(name: str):
-        require(name in {"app.js","styles.css","seal.svg","ops.js","ops.css"}, "未找到文件",404)
-        return FileResponse(WEB/"assets"/name)
-
-    @app.get("/api/shop")
-    def shop(req: Request):
-        with store.tx(False):
-            return {"sandbox":True,"pricing":channels.PRICING,"products":PRODUCTS,"status":STATUS,
-                    "orders":store.recent(req.state.owner),"targets":TARGETS,"accounts":store.accounts(req.state.owner),
-                    "inbox":store.inbox(req.state.owner),"available":store.availability()}
-
-    @app.post("/api/ops/unlock")
-    def unlock(req: Request, data: Admin):
-        require(data.code.isascii() and hmac.compare_digest(data.code,password),"本机管理口令不正确",403)
-        stamp=str(int(time.time())+3600)
-        response=JSONResponse({"ok":True})
-        response.set_cookie("relay_ops",stamp+"."+admin_stamp(req.state.owner,stamp),
-                            httponly=True,samesite="strict",max_age=3600)
-        return response
-
-    @app.post("/api/ops/lock")
-    def lock():
-        response=JSONResponse({"ok":True})
-        response.delete_cookie("relay_ops")
-        return response
-
-    @app.get("/api/ops")
-    def dashboard(req: Request):
-        with store.tx(False) as db:
-            report=store.report(None if admin(req) else req.state.owner)
-            report["unread"]=db.execute("""SELECT count(*) FROM deliveries d JOIN orders o ON d.oid=o.id
-                WHERE d.viewed IS NULL AND o.owner=?""",(req.state.owner,)).fetchone()[0]
-            return report
-
-    @app.post("/api/ops/routes/{channel}")
-    def switch(channel: str, req: Request, data: Switch):
-        require(admin(req),"仅商家可暂停或启用渠道",403)
-        return store.switch(channel,data.enabled)
-
-    @app.post("/api/ops/demo")
-    def demo(req: Request, data: Demo):
-        # Authorizes two explicit lab fixtures only. No provider credentials or live requests.
-        require(data.confirm,"请先核对两笔模拟订单",400)
-        specs=[("api",10,data.org),(data.tier,1,data.person)]
-        prices={p["id"]:p["price"] for p in PRODUCTS}
-        require(data.total==sum(prices[k]*q for k,q,_ in specs),"测试价格已变化，需重新确认")
-        owner=req.state.owner
-        with store.tx() as db:
-            previous=db.execute("SELECT ids FROM batches WHERE owner=? AND nonce=?",(owner,data.nonce)).fetchone()
-            snapshot=f"{data.org}/{data.person}/{data.tier}/{data.total}"
-            require(not previous or previous["ids"]==snapshot,"同一联调请求不可更换对象")
-            if not previous:
-                require(all(store.enabled(db,k) for k,_,_ in specs),"请先启用两个测试渠道")
-                db.execute("INSERT INTO batches VALUES(?,?,?)",(owner,data.nonce,snapshot))
-            ids=[]
-            for sku,qty,subject in specs:
-                oid=store.start(owner,"lab:"+data.nonce+":"+sku,sku,qty,"normal",subject)
-                ids.append(oid)
-                if previous:
-                    continue
-                store.verify(owner,oid,subject)
-                item=store.detail(owner,oid)
-                require(item["status"]=="verified","有生效订阅、同额订单处理中或异常待核。两笔均未冻结，请核对原单或更换对象。")
-                store.pay(owner,oid,item["proof"],subject,item["cents"],True)
-            return {"orders":ids}
-
-    @app.post("/api/orders/{oid}/refund")
-    def refund(oid: str,req: Request):
-        store.service(oid,"request",req.state.owner)
-        return store.detail(req.state.owner,oid)
-
-    @app.post("/api/ops/cases/{oid}/{action}")
-    def resolve(oid:str, action:Literal["approve","deny","void","waive"], req:Request):
-        require(admin(req),"需本机商家权限",403)
-        return store.service(oid,action)
-
-    @app.post("/api/orders/{oid}/read")
-    def read(oid: str,req: Request):
-        return store.acknowledge(req.state.owner,oid)
-
-    @app.post("/api/orders")
-    def order(req: Request, data: Order):
-        oid = store.start(req.state.owner, **data.model_dump())
-        return store.detail(req.state.owner,oid)
-
-    @app.get("/api/orders/{oid}")
-    def detail(oid: str, req: Request):
-        return store.detail(req.state.owner,oid)
-
-    @app.post("/api/orders/{oid}/verify")
-    def verify(oid: str, req: Request, data: Verify):
-        store.verify(req.state.owner,oid,data.subject,data.entry)
-        return store.detail(req.state.owner,oid)
-
-    @app.post("/api/orders/{oid}/pay")
-    def pay(oid: str, req: Request, data: Consent):
-        result = store.pay(req.state.owner,oid,**data.model_dump())
-        return dict(store.detail(req.state.owner,oid), notification=result)
-
-    @app.post("/api/orders/{oid}/claim")
-    def claim(oid: str, req: Request, data: Claim):
-        store.claim(req.state.owner,oid,data.code,data.target)
-        return store.detail(req.state.owner,oid)
-
-    @app.post("/api/orders/{oid}/cancel")
-    def cancel(oid: str, req: Request):
-        store.cancel(req.state.owner,oid)
-        return store.detail(req.state.owner,oid)
-
+    app.add_middleware(TrustedHostMiddleware,allowed_hosts=hosts)
     return app
 
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(create(), host="127.0.0.1", port=8764, proxy_headers=False, access_log=False)
+def create_shop(store=None, worker=True):
+    store=store or Store(DATA)
+    stop=threading.Event()
+
+    def work():
+        while not stop.is_set():
+            try:
+                if not store.tick():
+                    stop.wait(1)
+            except Exception:
+                logging.error("Order processing interrupted. Check the local ledger.")
+                stop.wait(3)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        stop.clear()
+        if worker:
+            jobs=[threading.Thread(target=work,daemon=True) for _ in range(2)]
+            for job in jobs:
+                job.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            if worker:
+                for job in jobs:
+                    await asyncio.to_thread(job.join,10)
+
+    shop=base_app(store,lifespan=lifespan)
+
+    @shop.get("/")
+    def home():
+        return FileResponse(BASE/"index.html")
+
+    @shop.get("/site/{name}")
+    def asset(name:str):
+        need(name in {"storefront.css","storefront.js","ticket.svg","brand.svg","wechat.svg","alipay.svg","support.js","support.css"},
+             "页面不存在",404)
+        return FileResponse(BASE/"site"/name)
+
+    @shop.get("/api/catalog")
+    def catalog():
+        return store.catalog()
+
+    @shop.post("/api/reserve")
+    def reserve(req:Request, data:Exchange):
+        return store.reserve(req.state.owner,data.code,data.revision)
+
+    @shop.post("/api/checkout")
+    def checkout(req:Request, data:Checkout):
+        return store.checkout(req.state.owner,**data.model_dump())
+
+    @shop.get("/api/current")
+    def current(req:Request):
+        return {"order":store.current(req.state.owner)}
+
+    @shop.get("/payment-return")
+    def redirect():
+        # Never trust a browser return URL for confirmation of payment.
+        return RedirectResponse("/",303)
+
+    @shop.post("/notify/{method}")
+    async def notify(method:Literal["wechat","alipay"],req:Request):
+        channel=store.channels.get(method)
+        if not channel:
+            return Response(status_code=503)
+        try:
+            raw=await req.body()
+            data=await run_in_threadpool(channel.notice,req.headers,raw)
+            if data:
+                await run_in_threadpool(store.accept,**data)
+        except Exception:
+            return PlainTextResponse("failure",status_code=400)
+        return PlainTextResponse("success") if method=="alipay" else Response(status_code=204)
+    mount_shop(shop, Support(store,{}))
+    return shop
+
+
+def create_admin(store=None):
+    store=store or Store(DATA)
+    app=base_app(store,merchant=True)
+    secret=local_secret(store.path.parent,"merchant.key",lambda:secrets.token_urlsafe(32).encode())
+    if len(secret)<30:
+        raise RuntimeError("Invalid merchant configuration")
+    tokens={}
+
+    def authorize(req):
+        token=digest(req.headers.get("Authorization",""))
+        need(tokens.get(token,0)>time.monotonic(),"请重新登录商家工作台",401)
+        return token
+
+    @app.get("/")
+    def login_page():
+        return FileResponse(BASE/"admin"/"index.html")
+
+    @app.get("/console/{name}")
+    def static_file(name:str):
+        if name=="brand.svg":
+            return FileResponse(BASE/"site"/"brand.svg")
+        need(name in {"admin.css","admin.js","tickets.js"},"页面不存在",404)
+        return FileResponse(BASE/"admin"/name)
+
+    @app.post("/manage/login")
+    async def login(data:Login):
+        need(hmac.compare_digest(secret,data.password.encode()),"管理口令不正确",403)
+        now=time.monotonic()
+        for k,t in list(tokens.items()):
+            if t<=now:
+                tokens.pop(k,None)
+        token=secrets.token_urlsafe(32)
+        tokens[digest("Bearer "+token)]=now+3600
+        return {"access":token}
+
+    @app.post("/manage/logout")
+    async def logout(req:Request):
+        tokens.pop(authorize(req),None)
+        return {"ok":True}
+
+    @app.get("/manage/overview")
+    def overview(req:Request, q:str=""):
+        authorize(req)
+        need(bool(re.fullmatch("[a-fA-FsSdD0-9]{0,26}",q)),"请输入订单编号",400)
+        return dict(store.summary(q),shopUrl=store.origin or "http://127.0.0.1:8764")
+
+    @app.post("/manage/settings")
+    def save(req:Request,data:Settings):
+        authorize(req)
+        return store.update(**data.model_dump())
+
+    mount_admin(app,Support(store),authorize)
+    return app
+
+
+if __name__=="__main__":
+    store=Store(DATA)
+    admin=create_admin(store)
+    thread=threading.Thread(target=uvicorn.run,args=(admin,),kwargs={
+        "host":"127.0.0.1","port":8766,"proxy_headers":False,"access_log":False},daemon=True)
+    thread.start()
+    uvicorn.run(create_shop(store),host="127.0.0.1",port=8764,proxy_headers=bool(store.origin),
+                forwarded_allow_ips="127.0.0.1",access_log=False)

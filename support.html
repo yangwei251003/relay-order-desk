@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>申请售后 · 序单</title>
+<link rel="icon" href="./site/brand.svg"><link rel="stylesheet" href="./site/storefront.css">
+<link rel="stylesheet" href="./site/support.css"><script src="./site/support.js" defer></script>
+</head>
+<body>
+<header><div class="wrap top">
+ <div class="brand"><img src="./site/brand.svg" width="34" height="34" alt="">序单<span>售后服务</span></div>
+ <a href="./" class="textlink"><svg viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></svg>返回商城</a>
+</div></header>
+<main class="wrap">
+ <div class="title"><div><h1>申请售后</h1><p>请填写以下三项信息。我们核对后会通过邮件回复你。</p></div></div>
+ <div class="layout">
+ <section class="panel">
+ <form id="ticket" method="post" enctype="multipart/form-data">
+  <div class="line"><label for="issue">问题描述 <em> *</em></label><small id="count">0 / 2000</small></div>
+  <textarea id="issue" name="issue" required rows="4" maxlength="2000" placeholder="请描述出现问题的时间、操作步骤和具体提示。如有订单号，可一并填写。"></textarea>
+  <label for="email">联系邮箱 <em> *</em></label>
+  <input id="email" type="email" name="email" required maxlength="254" autocomplete="email" aria-describedby="mailError" placeholder="请填写可以收到回复的邮箱地址">
+  <p id="mailError" role="alert" hidden>请检查邮箱地址，例如 name@example.com。</p>
+  <div class="line"><label for="proof">图片凭证 <em> *</em></label><small>1 张 · 不超过 5 MB</small></div>
+  <div id="drop">
+   <input id="proof" type="file" name="proof" accept="image/jpeg,image/png,image/webp" required aria-label="上传图片凭证">
+   <div class="prompt">
+    <svg viewBox="0 0 32 32"><path d="M10 21H7a5 5 0 0 1-1-10 9 9 0 0 1 17.6-1 6 6 0 1 1 1 11H22M16 27V13m-5 5 5-5 5 5"/></svg>
+    <div><b>点击上传</b> 或将图片拖到这里</div>
+    <small>支持 JPG、PNG 和 WebP</small>
+   </div>
+   <img id="preview" alt="凭证预览" hidden>
+  </div>
+  <div class="line" id="chosen" hidden><span id="filename"></span><button type="button" class="textlink blue" id="remove">移除图片</button></div>
+  <p id="error" role="alert"></p>
+  <button id="send" type="submit" class="primary" disabled>提交售后申请</button>
+ </form>
+ <div id="done" role="status" hidden>
+  <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="m14 24 7 7 13-14"/></svg>
+  <h2>售后申请已提交</h2>
+  <p>请保留工单编号，留意联系邮箱和垃圾邮件文件夹。</p>
+  <div class="number"><small>工单编号</small><b id="number"></b><button id="copy" class="textlink blue">复制</button></div>
+  <a class="primary" href="./">返回商城</a>
+ </div>
+ </section>
+ <aside class="panel notes">
+  <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3h.01"/></svg>提交前请检查</h2>
+  <h3>截图能看清问题吗？</h3><p>可上传订单、付款状态或报错页面的截图。请保留时间、金额和相关提示。</p>
+  <h3>个人信息已遮挡吗？</h3><p>请遮挡银行卡号、付款码、密码、验证码、授权码和登录凭据。图片仅供售后人员核对。</p>
+  <h3>邮箱能收到回复吗？</h3><p>请检查拼写，避免遗漏处理结果。提交后无需重复申请。</p>
+ </aside>
+ </div>
+</main>
+<footer class="wrap">填写的信息仅用于处理本次售后申请及联系回复。</footer>
+</body></html>

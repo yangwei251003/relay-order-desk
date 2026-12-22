@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>商家工作台 · 序单</title>
+<link rel="icon" href="/console/brand.svg"><link rel="stylesheet" href="/console/admin.css">
+<script defer src="/console/admin.js"></script>
+<script defer src="/console/tickets.js"></script>
+</head>
+<body>
+<header><div class="wrap line"><div class="brand"><img src="/console/brand.svg" width="34" height="34" alt="">序单<span>商家工作台</span></div><button id="logout" hidden>退出登录</button></div></header>
+<main class="wrap">
+ <section class="card login" id="entry">
+  <h1>商家登录</h1><p>输入本机管理口令，管理套餐价格、订单与售后工单。</p>
+  <form id="signin"><label for="pass">管理口令</label><input type="password" id="pass" required maxlength="100" autocomplete="current-password"><button class="primary">进入工作台</button></form>
+  <p class="alert" id="warning" role="alert"></p>
+ </section>
+ <div id="desk" hidden>
+  <div class="line title"><h1>订阅管理</h1><div class="line"><span id="shopState"></span><a id="shopLink" href="http://127.0.0.1:8764/" target="_blank" rel="noreferrer">查看商城 ↗</a></div></div>
+  <nav><button id="showPlans" aria-pressed="true">套餐与订单</button><button id="showTickets" aria-pressed="false">售后工单 <b id="unread"></b></button></nav>
+  <div id="business">
+  <div class="grid">
+   <section class="card">
+    <div class="line"><h2>套餐定价</h2><small>人民币 · 每月</small></div>
+    <p>留空即不展示售价。保存后商城自动更新，已提交的付款单保留原价。</p>
+    <form id="settings">
+     <div id="prices"></div>
+     <label class="pause"><input type="checkbox" id="pause">暂停新订单，已付款订单继续处理</label>
+     <div class="line actions"><small id="revision"></small><div class="line"><button id="restore" type="button">重新载入</button><button class="primary" id="save">保存设置</button></div></div>
+     <div role="status" id="feedback"></div>
+    </form>
+   </section>
+   <section class="card access">
+    <h2>开通条件</h2><p>全部必需条件就绪后方可收款。</p>
+    <div id="checks"></div>
+    <details><summary>如何开通收款？</summary>
+     <p>请在商户平台完成主体认证、产品签约与域名审核。证书和密钥仅保存在后端。两种支付方式可分别开通，详见项目接入指南。</p>
+     <a href="https://pay.weixin.qq.com/" target="_blank" rel="noreferrer">微信支付商户平台 ↗</a>
+     <a href="https://open.alipay.com/" target="_blank" rel="noreferrer">支付宝开放平台 ↗</a>
+    </details>
+   </section>
+  </div>
+  <section class="card ledger">
+   <div class="line"><h2>订阅订单</h2><button id="reload">刷新流水</button></div>
+   <div id="stats"></div>
+   <div class="line search"><small>最近 100 笔 · 仅展示脱敏邮箱</small><input aria-label="搜索订单号" id="query" maxlength="26" placeholder="搜索订单号"></div>
+   <div id="orders"></div>
+  </section>
+  </div>
+  <section class="card" id="inbox" hidden>
+   <div class="line"><h2>售后工单</h2><div class="line"><select id="state" aria-label="工单状态"><option value="">全部状态</option></select><button id="ticketRefresh">刷新</button></div></div>
+   <p id="mail"></p>
+   <div id="tickets"></div>
+   <button id="more" hidden>加载更多</button>
+  </section>
+  <p class="alert" id="msg" role="status"></p>
+ </div>
+</main>
+<dialog id="case" aria-labelledby="ticketTitle">
+ <div class="line"><h2 id="ticketTitle">工单详情</h2><button aria-label="关闭" id="dismiss">×</button></div>
+ <p id="caseState"></p>
+ <div id="caseBody" hidden>
+  <h3>问题描述</h3><div id="issue"></div>
+  <h3>联系邮箱</h3><div class="line mailrow"><b id="email"></b><a id="mailto">用本机邮箱回复 ↗</a></div>
+  <h3>图片凭证</h3>
+  <a id="full" target="_blank" rel="noopener noreferrer"><img id="photo" alt="点击查看完整凭证"></a>
+  <div id="replyPanel"><h3><label for="answer">邮件回复</label></h3><textarea id="answer" maxlength="4000" rows="4" placeholder="请填写给买家的回复内容"></textarea></div>
+  <div class="line caseActions"><button id="take">跟进处理</button><button id="finish">标为已办结</button><button id="reply" class="primary">确认发送邮件</button></div>
+  <p id="actionMessage" role="status"></p>
+ </div>
+</dialog>
+</body></html>

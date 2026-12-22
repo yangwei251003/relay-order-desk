@@ -1,0 +1,12 @@
+# GitHub Pages only publishes the buyer interface. Private data stays outside Git.
+title: 序单
+exclude:
+  - admin/
+  - private/
+  - .venv/
+  - "*.py"
+  - "*.md"
+  - "*.png"
+  - LICENSE
+  - requirements.txt
+  - run.cmd
