@@ -151,9 +151,11 @@ def create_shop(store=None, worker=True):
 
     @shop.get("/site/{name}")
     def asset(name:str):
-        need(name in {"storefront.css","storefront.js","ticket.svg","brand.svg","wechat.svg","alipay.svg","support.js","support.css"},
+        need(name in {"storefront.css","storefront.js","ticket.svg","brand.svg","wechat.svg","alipay.svg",
+                      "support.js","support.css","cloud.webp","duo.webp","glass.webp","onyx.webp",
+                      "outline.webp","sky.webp","solid.webp","sun.webp"},
              "页面不存在",404)
-        return FileResponse(BASE/"site"/name)
+        return FileResponse(BASE/"site"/name,media_type="image/webp" if name.endswith(".webp") else None)
 
     @shop.get("/api/catalog")
     def catalog():

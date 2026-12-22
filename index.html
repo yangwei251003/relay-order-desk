@@ -21,7 +21,7 @@
 </svg>
 <header><div class="wrap top">
  <div class="brand"><img src="./site/brand.svg" width="34" height="34" alt="">序单<span>订阅服务</span></div>
- <button class="textlink" id="help"><svg><use href="#helpicon"/></svg>常见问题</button>
+ <button class="textlink" aria-haspopup="dialog" id="help"><svg><use href="#helpicon"/></svg>常见问题</button>
 </div></header>
 <main class="wrap">
  <div class="title"><div><h1>ChatGPT 个人订阅</h1><p>选择套餐并核对接收账号，付款后在本页领取订阅。</p></div>
@@ -31,10 +31,10 @@
    <div class="line"><h2><i>01</i>选择套餐</h2><small>个人版 · 每月</small></div>
    <div class="plans" id="plans" aria-label="个人套餐"></div>
    <hr>
-   <div class="line"><h2><i>02</i>交付方式</h2><button id="how" class="textlink blue">获取授权码<svg><use href="#launch"/></svg></button></div>
+   <div class="line"><h2><i>02</i>交付方式</h2><button id="how" aria-haspopup="dialog" class="textlink blue">获取授权码<svg><use href="#launch"/></svg></button></div>
    <div class="authorize">
     <label for="code">接收账号授权码</label>
-    <div class="inputrow"><input id="code" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="粘贴一次性授权码，自动核对邮箱" aria-describedby="verifyNote" maxlength="64"><button id="verify" disabled>核验</button></div>
+    <div class="inputrow"><svg class="keyLock" aria-hidden="true"><use href="#lock"/></svg><input id="code" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="粘贴一次性授权码，自动核对邮箱" aria-describedby="verifyNote" maxlength="64"><button id="verify" disabled>核验</button></div>
     <p id="verifyNote" role="status">仅使用授权页提供的一次性授权码，请勿提交密码或登录凭据。</p>
    </div>
    <div id="recipient" hidden>
@@ -51,7 +51,10 @@
   </section>
   <section class="panel" id="progress" hidden aria-live="polite"></section>
   <aside class="receipt">
-   <div class="art"><div>ChatGPT</div><b>Plus</b><span>个人订阅</span></div>
+   <button type="button" class="art" id="planInfo" aria-haspopup="dialog" aria-label="查看 ChatGPT Plus 套餐说明">
+    <span class="art-copy">ChatGPT<b>Plus</b><span class="learn">套餐说明 <svg aria-hidden="true"><use href="#arrow"/></svg></span></span>
+    <img class="glass" src="./site/glass.webp" alt="" fetchpriority="high" draggable="false" width="180" height="180">
+   </button>
    <div class="bill">
     <h2>订阅明细</h2>
     <dl>
@@ -70,7 +73,7 @@
 </main>
 <footer class="wrap"><span>序单为独立订阅服务平台，与 OpenAI 无隶属关系。</span><div><button id="terms">购买须知</button><button id="privacy">隐私说明</button></div></footer>
 <dialog id="details" aria-labelledby="dialogTitle">
- <div class="line"><h2 id="dialogTitle"></h2><button aria-label="关闭" id="close">×</button></div>
+ <div class="line dialogHead"><img id="dialogMark" width="48" height="48" hidden alt=""><h2 id="dialogTitle"></h2><button aria-label="关闭" id="close">×</button></div>
  <div id="content"></div>
 </dialog>
 <noscript>请启用 JavaScript 后使用订阅服务。</noscript>

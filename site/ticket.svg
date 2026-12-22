@@ -1,16 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 196" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 196" preserveAspectRatio="none" fill="none">
 <defs>
- <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#122cae"/><stop offset=".5" stop-color="#214ff3"/><stop offset="1" stop-color="#76bcff"/></linearGradient>
- <linearGradient id="glow" x2=".9" y2=".5"><stop stop-color="#d8f3ff"/><stop offset=".35" stop-color="#9dccff"/><stop offset=".6" stop-color="#598aff"/><stop offset=".9" stop-color="#a7f6ff"/><stop offset="1" stop-color="#f6ffff"/></linearGradient>
- <linearGradient id="edge" x2=".55" y2="1"><stop stop-color="#e1faff"/><stop offset=".24" stop-color="#589dfa"/><stop offset=".52" stop-color="#1b48f3"/><stop offset=".76" stop-color="#8fdbff"/><stop offset="1" stop-color="#0736d5"/></linearGradient>
- <linearGradient id="face" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".25" stop-color="#baf6ff"/><stop offset=".52" stop-color="#6896ff"/><stop offset=".53" stop-color="#7eaaff"/><stop offset=".78" stop-color="#b6ddff"/><stop offset="1" stop-color="#defdff"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2=".85"><stop stop-color="#172eac"/><stop offset=".5" stop-color="#315be7"/><stop offset="1" stop-color="#728efe"/></linearGradient>
  <radialGradient id="shine"><stop stop-color="#7cffff" stop-opacity=".65"/><stop offset="1" stop-color="#b6e8ff" stop-opacity="0"/></radialGradient>
- <path id="plus" d="M-12-68H12Q20-68 20-60V-20H60Q68-20 68-12V12Q68 20 60 20H20V60Q20 68 12 68H-12Q-20 68-20 60V20H-60Q-68 20-68 12V-12Q-68-20-60-20H-20V-60Q-20-68-12-68Z"/>
  <path id="star" d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9" fill="#e6faff"/>
 </defs>
 <path fill="url(#blue)" d="M0 0h400v196H0z"/>
 <ellipse fill="url(#shine)" cx="364" cy="181" rx="184" ry="117"/>
-<g stroke="#b4ecff" stroke-width=".65" opacity=".43" transform="rotate(-29 308 92)">
+<g stroke="#b4ecff" stroke-width=".65" opacity=".26" transform="rotate(-29 308 92)">
 <ellipse cx="318" cy="95" rx="126" ry="70"/>
 <ellipse cx="318" cy="96.2" rx="130" ry="71.65"/>
 <ellipse cx="318" cy="97.4" rx="134" ry="73.3"/>
@@ -34,27 +30,8 @@
 <ellipse cx="318" cy="119" rx="206" ry="103"/>
 <ellipse cx="318" cy="120.2" rx="210" ry="104.65"/>
 <ellipse cx="318" cy="121.4" rx="214" ry="106.3"/>
-<ellipse cx="318" cy="122.6" rx="218" ry="107.94999999999999"/>
+<ellipse cx="318" cy="122.6" rx="218" ry="107.9499"/>
 <ellipse cx="318" cy="123.8" rx="222" ry="109.6"/>
 </g>
-<g transform="translate(297,95) rotate(19) skewY(-10) scale(.94,1.06)">
-<use href="#plus" transform="translate(16,8.8)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(15,8.25)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(14,7.700000000000001)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(13,7.15)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(12,6.6000000000000005)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(11,6.050000000000001)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(10,5.5)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(9,4.95)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(8,4.4)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(7,3.8500000000000005)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(6,3.3000000000000003)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(5,2.75)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(4,2.2)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(3,1.6500000000000001)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(2,1.1)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" transform="translate(1,0.55)" stroke="url(#edge)" stroke-width="2" fill="url(#edge)"/>
-<use href="#plus" stroke="#d2faff" stroke-width="2.4" fill="url(#face)"/>
-<use href="#plus" stroke="url(#glow)" stroke-width="1.5" transform="scale(.92)"/>
-</g><use href="#star" x="227" y="43"/><use href="#star" x="357" y="158"/><use href="#star" transform="translate(193 127) scale(.64)"/><use href="#star" transform="translate(311 27) scale(1.3)"/>
+<use href="#star" x="211" y="43"/><use href="#star" x="373" y="152"/><use href="#star" transform="translate(182 143) scale(.57)"/><use href="#star" transform="translate(357 22) scale(.59)"/>
 </svg>

@@ -33,11 +33,12 @@
    <img id="preview" alt="凭证预览" hidden>
   </div>
   <div class="line" id="chosen" hidden><span id="filename"></span><button type="button" class="textlink blue" id="remove">移除图片</button></div>
+  <p class="screenshotHint">上传前请遮挡密码、验证码、卡号和付款码。</p>
   <p id="error" role="alert"></p>
   <button id="send" type="submit" class="primary" disabled>提交售后申请</button>
  </form>
  <div id="done" role="status" hidden>
-  <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="m14 24 7 7 13-14"/></svg>
+  <div class="sentMark"><img src="./site/sun.webp" width="82" height="82" alt=""><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="m14 24 7 7 13-14"/></svg></div>
   <h2>售后申请已提交</h2>
   <p>请保留工单编号，留意联系邮箱和垃圾邮件文件夹。</p>
   <div class="number"><small>工单编号</small><b id="number"></b><button id="copy" class="textlink blue">复制</button></div>
@@ -45,9 +46,17 @@
  </div>
  </section>
  <aside class="panel notes">
-  <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3h.01"/></svg>提交前请检查</h2>
+  <div class="noteTitle"><h2>提交前请检查</h2><img src="./site/cloud.webp" alt="" width="76" height="76"></div>
   <h3>截图能看清问题吗？</h3><p>可上传订单、付款状态或报错页面的截图。请保留时间、金额和相关提示。</p>
   <h3>个人信息已遮挡吗？</h3><p>请遮挡银行卡号、付款码、密码、验证码、授权码和登录凭据。图片仅供售后人员核对。</p>
+  <details class="privacyExample">
+   <summary>查看截图遮挡示例<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+   <div class="sample">
+    <div><b>保留关键信息</b><span>时间、金额、报错提示</span></div>
+    <div><b>遮挡敏感信息</b><span>银行卡号 <i>已遮挡</i></span><span>付款码 <i>已遮挡</i></span></div>
+   </div>
+   <p>用不透明色块完全盖住隐私信息，保存后再上传。这里的示例不会修改你的图片。</p>
+  </details>
   <h3>邮箱能收到回复吗？</h3><p>请检查拼写，避免遗漏处理结果。提交后无需重复申请。</p>
  </aside>
  </div>

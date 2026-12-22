@@ -9,13 +9,7 @@ const empty={prices:{},methods:[],open:false}
 const staticPage=location.hostname.endsWith('.github.io')||location.protocol==='file:'
 const mobile=()=>/Mobile|Android|iPhone/i.test(navigator.userAgent)
 let catalog=empty, binding=null, order=null, busy=false, serial=0, refreshing=false, disconnected=false, dismissed=''
-const icons=[
- '<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',
- '<path stroke-width="2.8" d="M12 4v16M4 12h16"/>',
- '<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>',
- '<path d="m12 2 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/>',
- '<path d="m3 6 5 5 4-8 4 8 5-5-2 12H5zM6 21h12"/>'
-]
+const planMarks={go:'outline',plus:'sky',pro100:'duo',pro200:'solid',pro500:'onyx'}
 const pick=()=>$('input[name=pay]:checked')?.value
 async function request(path,data){
  const res=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'1'},body:JSON.stringify(data),cache:'no-store'}:{cache:'no-store'})
@@ -30,7 +24,8 @@ function plans(){
  $('#plans').innerHTML=['Go','Plus','Pro 100','Pro 200','Pro 500'].map((name,i)=>{
   const key=['go','plus','pro100','pro200','pro500'][i]
   const selected=key==='plus', price=catalog.prices[key]
-  return '<button type="button" class="plan '+(selected?'chosen':'')+'" '+(selected?'aria-pressed="true"':'disabled')+'><svg aria-hidden="true" viewBox="0 0 24 24">'+icons[i]+'</svg>'+
+  return '<button type="button" class="plan '+(selected?'chosen':'')+'" '+(selected?'aria-haspopup="dialog" aria-label="Plus，已选中，'+(price==null?'按月订阅':money(price)+' 每月')+'，查看套餐说明"':'disabled')+'>'+
+   '<img class="planMark" width="30" height="30" src="./site/'+planMarks[key]+'.webp" alt="">'+
    (selected?'<svg class="checkmark"><use href="#tick"/></svg>':'')+'<b>'+name+'</b>'+
    (price!=null?'<small>'+money(price)+'</small>':'')+
    (!selected?'<small>暂不支持</small>':price==null?'<small>按月订阅</small>':'')+'</button>'
@@ -131,6 +126,10 @@ function renderOrder(r){
  txt('#account',r.masked);txt('#amount',money(r.fen));txt('.total span',r.paid?'已付金额':'订单金额')
  txt('#submit',r.label);$('#submit').disabled=true
  txt('#availability',channels[r.channel]+' · '+(r.paid?'付款已确认':'请勿重复支付'))
+ if(r.status==='active'){
+  const reward=add(el,'img','','activeMark')
+  reward.src='./site/sun.webp';reward.alt=''
+ }
  add(el,'h2',r.label)
  add(el,'p','订单号 '+r.oid)
  if(r.status==='waiting'&&(r.qr||r.form)){
@@ -182,26 +181,52 @@ async function refresh(){
   sync()
  }finally{refreshing=false}
 }
-function dialog(title,rows){
+function dialog(title,rows,mark=''){
+ const image=$('#dialogMark')
+ image.hidden=!mark
+ if(mark)image.src='./site/'+mark+'.webp'
+ else image.removeAttribute('src')
  const el=$('#content');el.replaceChildren();txt('#dialogTitle',title)
  for(const [h,t] of rows){add(el,'h3',h);add(el,'p',t)}
  $('#details').showModal()
  return el
 }
 $('#close').onclick=()=>$('#details').close()
+function showPlus(){
+ const body=dialog('ChatGPT Plus',[
+  ['个人订阅 · 1 个月','单次购买，到期不自动续费。其余四档套餐暂不支持。'],
+  ['核对账号','在授权页获取一次性授权码，粘贴后核对邮箱。邮箱不符时，请更换账号再继续。'],
+  ['付款与领取','支付成功后，回到本页查看进度。如果出现领取按钮，请使用刚刚确认的账号领取。']
+ ],'onyx')
+ const back=add(body,'button',order?'返回订阅进度':'返回套餐选择','primary')
+ back.onclick=()=>$('#details').close()
+}
+const planInfo=$('#planInfo')
+const compact=matchMedia('(max-width:780px)')
+function placePlanInfo(){
+ const container=compact.matches?$('.layout'):$('.receipt')
+ if(planInfo.parentNode!==container)container.prepend(planInfo)
+}
+placePlanInfo()
+compact.addEventListener('change',placePlanInfo)
+planInfo.onclick=showPlus
+$('#plans').onclick=e=>{if(e.target.closest('.chosen'))showPlus()}
 $('#how').onclick=()=>{
  const body=dialog('获取一次性授权码',[
   ['1 · 确认账号','打开授权页，在渠道页面确认接收订阅的账号。'],
   ['2 · 复制授权码','只复制 PLUS 开头的一次性授权码。不要复制登录数据、密码或浏览器中的其他内容。'],
-  ['3 · 返回此页','粘贴授权码，核对显示的邮箱。若不一致，请更换账号，暂缓付款。']])
+  ['3 · 返回此页','粘贴授权码，核对显示的邮箱。若不一致，请更换账号，暂缓付款。']],'sky')
  if(catalog.open&&catalog.authorize&&!disconnected){
   const link=add(body,'a','前往授权页 ↗','primary');link.href=catalog.authorize;link.rel='noreferrer';link.target='_blank'
  }else add(body,'button','授权暂未开放','primary').disabled=true
 }
-$('#help').onclick=()=>dialog('常见问题',[
- ['目前可选择哪些套餐？','目前只开放 Plus 的套餐选择，其他套餐暂不支持。以页面显示的价格和可用状态为准。'],
+$('#help').onclick=()=>{
+ const body=dialog('常见问题',[
+ ['目前可选择哪些套餐？','目前仅支持选择 Plus。可否付款请以页面显示的价格和状态为准。'],
  ['如何领取订阅？','支付确认后，本页自动显示进度。若出现领取按钮，请按提示完成领取，无需重复付款。'],
- ['付款后没有收到怎么办？','保留订单号，在原浏览器刷新本页。请勿清除网站数据或重复付款。'+(catalog.contact?' 联系方式 '+catalog.contact:'')]])
+ ['付款后没有收到怎么办？','保留订单号，在原浏览器刷新本页。请勿清除网站数据或重复付款。'+(catalog.contact?' 联系方式 '+catalog.contact:'')]],'cloud')
+ add(body,'a','仍需帮助？申请售后','primary').href='./support.html'
+}
 $('#terms').onclick=()=>dialog('购买须知',[
  ['订阅范围','仅包含所选账号一个月的 Plus 订阅。单次购买，到期不自动续订。可用地区和功能以服务提供方为准。'],
  ['核对与付款','请核准接收邮箱、金额和付款方式。支付完成后才提交订阅申请。没有核对清楚时请勿付款。'],

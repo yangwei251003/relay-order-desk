@@ -1,11 +1,13 @@
 """Offline acceptance suite. No real accounts or payment calls."""
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
+from PIL import Image
 from app import create_shop, create_admin
 from store import Store, PLANS, Reject
 from supplier import Supplier
@@ -96,6 +98,18 @@ class Shop(unittest.TestCase):
                 self.assertNotIn(forbidden,text)
         self.assertEqual(self.a.post("/api/reserve",json={"code":CODE,"revision":1}).status_code,503)
         self.assertEqual(self.store.summary()["stats"]["total"],0)
+
+    def test_transparent_storefront_art(self):
+        for name in ["sky","solid","outline","duo","glass","onyx","cloud","sun"]:
+            with self.subTest(name=name):
+                r=self.a.get("/site/"+name+".webp").raise_for_status()
+                self.assertEqual(r.headers["content-type"],"image/webp")
+                with Image.open(BytesIO(r.content)) as art:
+                    self.assertEqual(art.format,"WEBP")
+                    self.assertGreaterEqual(min(art.size),100)
+                    self.assertEqual(art.getchannel("A").getextrema(),(0,255))
+                    self.assertEqual(art.getpixel((0,0))[-1],0)
+        self.assertEqual(self.a.get("/site/customer.webp").status_code,404)
 
     def test_merchant_required_distinct_and_logout(self):
         self.assertEqual(self.admin.get("/manage/overview").status_code,401)

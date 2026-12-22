@@ -31,11 +31,21 @@ h2 i{color:var(--blue);font:650 13px/25px var(--type);letter-spacing:0;width:29p
 small{color:#78859c;font-size:13px}
 .plans{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:19px}
 .plan{position:relative;text-align:left;min-height:111px;background:#f7f8fb;border:1px solid #edf0f5;color:#737f96;border-radius:13px;padding:13px 10px 12px 14px}
-.plan svg{width:22px;height:22px;display:block;margin-bottom:8px;color:#97a4b8}
+.planMark{display:block;width:30px;height:30px;margin:0 0 6px;object-fit:contain}
+.plan:disabled .planMark{filter:grayscale(1);opacity:.39}
+.plan.chosen .planMark{width:34px;height:34px;margin:-2px 0 4px -2px}
+.plan.chosen:is(:hover,:focus-visible){background:linear-gradient(135deg,#fff 0%,#dbeaff 95%);box-shadow:0 0 0 1px #3265ff,0 6px 18px #2656ef17}
+.keyLock{width:17px;height:17px;color:#7d8da9;flex:none}
+.inputrow:focus-within .keyLock{color:var(--blue)}
+.dialogHead{justify-content:flex-start;gap:10px}
+.dialogHead h2{font-size:20px}
+.dialogHead #close{margin-left:auto;flex:none}
+#dialogMark{width:48px;height:48px;object-fit:contain}
+#progress img.activeMark{width:78px;margin:0 auto 16px}
 .plan b{font-size:17px;font-weight:650;letter-spacing:-.45px;display:block;white-space:nowrap}
 .plan small{font-size:12px;display:block;color:#818da2;margin-top:3px}
 .plan.chosen{background:linear-gradient(146deg,#f7faff,#e9f1ff);color:#1645dc;border-color:#3265ff;box-shadow:0 0 0 1px #3265ff}
-.chosen svg,.chosen small{color:var(--blue)}
+.chosen small{color:var(--blue)}
 .chosen .checkmark{width:17px;height:17px;position:absolute;right:10px;top:11px;background:#285bf5;stroke-width:2.4;border-radius:50%;color:white}
 hr{height:1px;background:var(--line);border:none;margin:28px 0}
 .authorize{margin-top:18px}.authorize label{font-size:14px;color:#42526c}
@@ -59,9 +69,14 @@ input::placeholder{color:#8391a8}
 .methods label:has(:disabled){background:#fafbfd;color:#65738a;border-color:#e5e9f1}
 .methods input:disabled{cursor:not-allowed}
 .receipt{overflow:hidden}
-.art{background:#194adc url("./ticket.svg") center center / cover no-repeat;color:white;aspect-ratio:400/196;padding:7.2% 8% 5%;font-size:17px;font-weight:540}
-.art b{display:block;font-size:clamp(37px,4vw,49px);line-height:1.05;letter-spacing:-1.3px}
-.art span{display:inline-block;background:#ffffff1c;border:1px solid #ffffff50;border-radius:20px;margin-top:17px;padding:3px 12px;font-size:12px}
+.art{display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;text-align:left;background:#194adc url("./ticket.svg") center / cover no-repeat;color:#fff;width:100%;aspect-ratio:400/200;padding:6% 8%;font-size:17px;font-weight:550}
+.art:focus-visible{outline:3px solid #fff;outline-offset:-6px}
+.art-copy{position:relative;z-index:1;line-height:1.4}
+.art b{display:block;font-size:clamp(37px,4vw,49px);line-height:1.1;letter-spacing:-1.3px}
+.art .learn{display:flex;align-items:center;gap:6px;width:max-content;background:#102f9c40;border:1px solid #ffffff60;border-radius:22px;margin-top:17px;padding:5px 11px;font-size:12px}
+.learn svg{width:15px;height:15px}
+.glass{position:absolute;right:2.8%;top:50%;height:99%;width:49%;object-fit:contain;transform:translateY(-50%);filter:drop-shadow(0 7px 10px #06198157);pointer-events:none}
+.art:is(:hover,:focus-visible) .learn{background:#162c9296;border-color:#ffffffc9}
 .bill{padding:24px 28px}
 .bill h2{font-size:17px}
 dl div{padding-top:14px;font-size:14px;gap:12px}
@@ -87,14 +102,14 @@ dialog::backdrop{background:#10214266;backdrop-filter:blur(4px)}
 #progress img{display:block;width:min(250px,100%);margin:20px auto}
 #progress .textlink{margin:20px auto 0}
 @media(min-width:961px) and (max-height:850px){.title{margin:25px 0 19px}.top{height:65px}.panel{padding:25px 28px}hr{margin:22px 0}.bill{padding:20px 27px}.plan{min-height:104px}.plans{margin-top:13px}footer.wrap{padding:20px 0}}
-@media(max-width:1060px){.panel{padding:25px 20px}.plans{gap:7px}.plan{padding-left:9px}.plan b{font-size:15px}.layout{gap:17px}.art span{margin-top:12px}}
-@media(max-width:920px){.wrap{width:94%}.plan{padding-left:4px;text-align:center}.plan svg{margin:0 auto 7px}.plan .checkmark{right:4px;top:6px;width:13px;height:13px}.plan b{font-size:14px}.plan small{font-size:11px}.layout{grid-template-columns:minmax(0,1fr) 290px}.art{padding-top:6%}.art span{margin-top:8px}.methods label{padding:12px;gap:7px}.journey{display:none}}
+@media(max-width:1060px){.panel{padding:25px 20px}.plans{gap:7px}.plan{padding-left:9px}.plan b{font-size:15px}.layout{gap:17px}.art .learn{margin-top:12px}}
+@media(max-width:920px){.wrap{width:94%}.plan{padding-left:4px;text-align:center}.plan .planMark,.plan.chosen .planMark{margin:0 auto 6px}.plan .checkmark{right:4px;top:6px;width:13px;height:13px}.plan b{font-size:14px}.plan small{font-size:11px}.layout{grid-template-columns:minmax(0,1fr) 290px}.art{padding-top:6%}.art .learn{margin-top:8px}.methods label{padding:12px;gap:7px}.journey{display:none}}
 @media(max-width:780px){
  .wrap{width:min(92%,620px)}.top{height:62px}.brand{font-size:19px}.brand img{width:30px;height:30px}.brand span{padding-left:11px;margin-left:3px;font-size:13px}.title{margin:26px 0 20px}.title p{font-size:13px}
  .layout{grid-template-columns:minmax(0,1fr);gap:16px}.panel,.bill{padding:22px 18px}.panel,.receipt{border-radius:17px}
- .plan{padding:12px 3px}.plan b{font-size:16px}.plan small{font-size:12px}.plan svg{width:20px;height:20px}
- .art{aspect-ratio:auto;background-position:top 45% center;height:154px;padding:20px 24px;background-size:cover}.art b{font-size:38px}
- .art span{margin-top:12px}.bill h2{font-size:16px}.perforation:before{left:-31px}.perforation:after{right:-31px}
+ .plan{padding:12px 3px}.plan b{font-size:16px}.plan small{font-size:12px}
+ .art{aspect-ratio:auto;height:154px;padding:20px 24px;background-size:cover}.art b{font-size:38px}
+ .art .learn{margin-top:12px}.bill h2{font-size:16px}.perforation:before{left:-31px}.perforation:after{right:-31px}
  footer.wrap{flex-direction:column-reverse;text-align:center;font-size:12px}h2{font-size:17px}.textlink{font-size:13px}
  .methods label{font-size:14px}.methods img{width:23px;height:23px}.inputrow{padding-left:10px}.inputrow button{min-width:56px}
  .inputrow input{font-size:16px}.inputrow input::placeholder{font-size:12px}
@@ -103,7 +118,9 @@ dialog::backdrop{background:#10214266;backdrop-filter:blur(4px)}
 @media(max-width:540px){
  .plans{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
  .plan{grid-column:span 2;min-height:76px;text-align:left;padding:12px 8px}.plan:nth-child(-n+2){grid-column:span 3}
- .plan svg{display:none}.plan .checkmark{display:block;top:11px;right:11px;width:16px;height:16px}
+ .plan .planMark,.plan.chosen .planMark{width:25px;height:25px;margin:0 0 3px}
+ .plan.chosen .planMark{width:28px;height:28px;margin:-1px 0 1px}
+ .keyLock{display:none}.plan .checkmark{display:block;top:11px;right:11px;width:16px;height:16px}
  .plan b{font-size:15px}.plan small{font-size:11px}.plan:nth-child(-n+2){padding-left:14px}
 }
 @media(max-width:370px){.plan b{font-size:13px}.plan small{font-size:10px}.methods label{padding:10px 7px;font-size:13px}.methods .radio{width:14px;height:14px}.textlink{font-size:12px}.panel{padding:18px 13px}.brand span{display:none}.art{background-position:65% center}}
@@ -111,4 +128,34 @@ dialog::backdrop{background:#10214266;backdrop-filter:blur(4px)}
 
 .aftercare{display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--soft);margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
 .aftercare svg{width:17px;margin-right:7px}.aftercare svg:last-child,.aftercare b{color:var(--blue);margin-left:3px}.aftercare:hover b{text-decoration:underline}
-@media(max-width:780px){.art{background-position:center 45%}}
+
+@media(max-width:780px){
+ .glass{width:48%;height:100%;right:3%}
+ .layout>.art{background-size:100% 100%;border-radius:17px;height:clamp(130px,35vw,158px);padding:14px 7%;font-size:15px;box-shadow:0 8px 18px #1a4cbb12}
+ .layout>.art b{font-size:34px}
+ .layout>.art .learn{margin-top:8px}
+ .layout:has(#progress:not([hidden]))>.art{display:none}
+ .layout>.art+.panel{padding-top:20px}
+ .title:has(.journey){margin:20px 0 16px}
+ .title:has(.journey) p{margin-top:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .art::after{content:"";position:absolute;pointer-events:none;inset:-35%;transform:translateX(-72%) skewX(-20deg);background:linear-gradient(90deg,transparent 36%,#eefcff35 50%,transparent 65%)}
+ .glass{transition:transform .52s cubic-bezier(.16,.76,.27,1)}
+ .learn svg,.aftercare svg,.textlink svg,.methods img{transition:transform .22s ease}
+ .planMark{transition:transform .32s ease}
+ .art:is(:hover,:focus-visible) .glass{transform:translateY(-52%) rotate(7deg) scale(1.045)}
+ .art:is(:hover,:focus-visible)::after{transform:translateX(75%) skewX(-20deg);transition:transform .93s ease-in-out}
+ .plan.chosen:is(:hover,:focus-visible) .planMark{transform:rotate(-10deg) scale(1.12)}
+ .art:is(:hover,:focus-visible) .learn svg,.aftercare:is(:hover,:focus-visible) svg:last-child{transform:translateX(3px)}
+ .aftercare:is(:hover,:focus-visible) svg:first-child,#help:is(:hover,:focus-visible) svg{transform:rotate(-12deg) scale(1.1)}
+ #how:is(:hover,:focus-visible) svg{transform:translate(2px,-2px)}
+ .methods label:has(:checked) img{transform:scale(1.09)}
+ dialog[open] #dialogMark,#progress img.activeMark{animation:reveal .36s ease-out both}
+ @keyframes reveal{from{opacity:0;transform:translateY(4px) scale(.9)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+ button,a{transition:none}
+ .art:is(:hover,:focus-visible) .glass{filter:brightness(1.08) drop-shadow(0 0 10px #b3eeff99)}
+ .chosen:is(:hover,:focus-visible) .planMark{filter:saturate(1.45)}
+}
